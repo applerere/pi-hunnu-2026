@@ -1,0 +1,24 @@
+{
+  "baselineCommit": "c3cc91632d0a1950fb122605b190233f2aa0006e",
+  "sourceSnapshot": "8312f68",
+  "capturedOn": "2026-12-10",
+  "notes": "Measured from the course baseline c3cc91632d0a1950fb122605b190233f2aa0006e. The fixed tree is user-1 -> asst-1 -> model-1 -> user-2 -> asst-tool-only -> toolresult-1 -> user-3 -> asst-3, with asst-3 as the current leaf and asst-1 labeled. Terminal width is at least 60 columns and test lines are shorter than 40 columns.",
+  "tree": {
+    "fixtureLeaf": "asst-3",
+    "filterCounts": {
+      "default": 6,
+      "no-tools": 5,
+      "user-only": 3,
+      "labeled-only": 1,
+      "all": 7
+    },
+    "earlyKeywordHits": 1
+  },
+  "collapse": {
+    "bashPreviewLines": 20,
+    "readErrorPreviewLines": 10,
+    "readCollapsedResultLines": 0,
+    "fallbackPreviewLines": 10,
+    "assistantThresholdLines": 20
+  }
+}

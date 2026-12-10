@@ -51,6 +51,11 @@ export {
 export { Input } from "./components/input.ts";
 export { Loader, type LoaderIndicatorOptions } from "./components/loader.ts";
 export { type DefaultTextStyle, Markdown, type MarkdownOptions, type MarkdownTheme } from "./components/markdown.ts";
+export {
+	CollapsibleMarkdown,
+	type CollapsibleMarkdownOptions,
+	DEFAULT_COLLAPSED_LINES,
+} from "./components/collapsible-markdown.ts";
 export { MouseRegion, type MouseRegionHandler } from "./components/mouse-region.ts";
 export {
 	ScrollView,

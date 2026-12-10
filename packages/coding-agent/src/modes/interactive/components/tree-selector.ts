@@ -107,6 +107,7 @@ interface ToolCallInfo {
 }
 
 class TreeList implements Component {
+	private searchIndex = new Map<string, string>();
 	private flatNodes: FlatNode[] = [];
 	private filteredNodes: FlatNode[] = [];
 	private selectedIndex = 0;
@@ -203,6 +204,7 @@ class TreeList implements Component {
 	private flattenTree(roots: SessionTreeNode[]): FlatNode[] {
 		const result: FlatNode[] = [];
 		this.toolCallMap.clear();
+		this.searchIndex.clear();
 
 		// Indentation rules:
 		// - At indent 0: stay at 0 unless parent has >1 children (then +1)
@@ -267,6 +269,7 @@ class TreeList implements Component {
 					}
 				}
 			}
+			this.searchIndex.set(entry.id, this.indexEntry(node));
 
 			result.push({ node, indent, showConnector, isLast, gutters, isVirtualRootChild });
 
@@ -394,7 +397,7 @@ class TreeList implements Component {
 
 			// Apply search filter
 			if (searchTokens.length > 0) {
-				const nodeText = this.getSearchableText(flatNode.node).toLowerCase();
+				const nodeText = this.searchIndex.get(entry.id) || this.getSearchableText(flatNode.node).toLowerCase();
 				return searchTokens.every((token) => nodeText.includes(token));
 			}
 
@@ -561,6 +564,11 @@ class TreeList implements Component {
 		this.visibleChildrenMap = visibleChildren;
 	}
 
+	/** Lower-cased searchable text for an entry, capped to keep index memory bounded. */
+	private indexEntry(node: SessionTreeNode): string {
+		return this.getSearchableText(node).toLowerCase().slice(0, 20000);
+	}
+
 	/** Get searchable text content from a node */
 	private getSearchableText(node: SessionTreeNode): string {
 		const entry = node.entry;
@@ -575,7 +583,7 @@ class TreeList implements Component {
 				const msg = entry.message;
 				parts.push(msg.role);
 				if ("content" in msg && msg.content) {
-					parts.push(this.extractContent(msg.content));
+					parts.push(this.extractFullContent(msg.content));
 				}
 				if (msg.role === "bashExecution") {
 					const bashMsg = msg as { command?: string };
@@ -588,7 +596,7 @@ class TreeList implements Component {
 				if (typeof entry.content === "string") {
 					parts.push(entry.content);
 				} else {
-					parts.push(this.extractContent(entry.content));
+					parts.push(this.extractFullContent(entry.content));
 				}
 				break;
 			}
@@ -642,6 +650,7 @@ class TreeList implements Component {
 			if (flatNode.node.entry.id === entryId) {
 				flatNode.node.label = label;
 				flatNode.node.labelTimestamp = label ? (labelTimestamp ?? new Date().toISOString()) : undefined;
+				this.searchIndex.set(entryId, this.indexEntry(flatNode.node));
 				break;
 			}
 		}
@@ -773,6 +782,23 @@ class TreeList implements Component {
 		return lines;
 	}
 
+	private getProcessedContent(content: unknown): string {
+		const text = this.extractFullContent(content);
+		const lowerText = text.toLowerCase();
+		const tokens = this.searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+
+		for (const token of tokens) {
+			const matchIndex = lowerText.indexOf(token);
+			if (matchIndex >= 200) {
+				const start = Math.max(0, matchIndex - 20);
+				const end = Math.min(text.length, matchIndex + token.length + 20);
+				return `...${text.slice(start, end)}...`;
+			}
+		}
+
+		return this.extractContent(content);
+	}
+
 	private getEntryDisplayText(node: SessionTreeNode, isSelected: boolean): string {
 		const entry = node.entry;
 		let result: string;
@@ -785,11 +811,11 @@ class TreeList implements Component {
 				const role = msg.role;
 				if (role === "user") {
 					const msgWithContent = msg as { content?: unknown };
-					const content = normalize(this.extractContent(msgWithContent.content));
+					const content = normalize(this.getProcessedContent(msgWithContent.content));
 					result = theme.fg("accent", "user: ") + content;
 				} else if (role === "assistant") {
 					const msgWithContent = msg as { content?: unknown; stopReason?: string; errorMessage?: string };
-					const textContent = normalize(this.extractContent(msgWithContent.content));
+					const textContent = normalize(this.getProcessedContent(msgWithContent.content));
 					if (textContent) {
 						result = theme.fg("success", "assistant: ") + textContent;
 					} else if (msgWithContent.stopReason === "aborted") {
@@ -1332,6 +1358,7 @@ class LabelInput implements Component, Focusable {
  */
 export class TreeSelectorComponent extends Container implements Focusable {
 	private treeList: TreeList;
+
 	private searchLine: SearchLine;
 	private labelInput: LabelInput | null = null;
 	private labelInputContainer: Container;

@@ -399,6 +399,75 @@ describe("TreeSelectorComponent", () => {
 		});
 	});
 
+	describe("full-text search", () => {
+		const keyword = "性能优化";
+		const longPrefix = "这是一段用于占位的正文。".repeat(30);
+		const longText = `${longPrefix}${keyword}出现在第 200 字符之后`;
+
+		function buildSearchSelector(text: string) {
+			const tree = buildTree([userMessage("user-1", null, "hello"), assistantMessage("asst-1", "user-1", text)]);
+			return new TreeSelectorComponent(
+				tree,
+				"asst-1",
+				24,
+				() => {},
+				() => {},
+			);
+		}
+
+		test("matches a keyword beyond the first 200 characters", () => {
+			const selector = buildSearchSelector(longText);
+
+			selector.handleInput(keyword);
+
+			expect(selector.getTreeList().getSelectedNode()?.entry.id).toBe("asst-1");
+		});
+
+		test("renders the matching context when the match is beyond the first 200 characters", () => {
+			const selector = buildSearchSelector(longText);
+
+			selector.handleInput(keyword);
+
+			const rendered = selector.getTreeList().render(200).map(stripVTControlCharacters).join("\n");
+			expect(rendered).toContain(keyword);
+			expect(rendered).toContain("...");
+		});
+
+		test("still matches a keyword inside the first 200 characters", () => {
+			const selector = buildSearchSelector(`${keyword}${"后续正文。".repeat(50)}`);
+
+			selector.handleInput(keyword);
+
+			expect(selector.getTreeList().getSelectedNode()?.entry.id).toBe("asst-1");
+		});
+
+		test("matches all tokens of a multi-word query", () => {
+			const selector = buildSearchSelector(longText);
+
+			selector.handleInput("性能 优化");
+
+			expect(selector.getTreeList().getSelectedNode()?.entry.id).toBe("asst-1");
+		});
+
+		test("keeps the search index in sync when a label changes", () => {
+			const selector = buildSearchSelector("hi");
+			const list = selector.getTreeList();
+
+			list.updateNodeLabel("asst-1", "alpha");
+			selector.handleInput("alpha");
+			expect(list.getSelectedNode()?.entry.id).toBe("asst-1");
+
+			selector.handleInput("\x1b");
+			list.updateNodeLabel("asst-1", "omega");
+			selector.handleInput("alpha");
+			expect(list.getSelectedNode()).toBeUndefined();
+
+			selector.handleInput("\x1b");
+			selector.handleInput("omega");
+			expect(list.getSelectedNode()?.entry.id).toBe("asst-1");
+		});
+	});
+
 	describe("label timestamps", () => {
 		test("toggles label timestamps for labeled nodes", () => {
 			const entries = [userMessage("user-1", null, "hello"), assistantMessage("asst-1", "user-1", "hi")];

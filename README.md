@@ -159,6 +159,8 @@ The offline build still compiles every package; it only skips fetching the catal
 - `/tree` search matches the full text of messages (up to 20,000 characters per entry) instead of only the first 200 characters. The list still shows the first 200 characters and appends a short context snippet around a match beyond that range.
 - Long assistant replies collapse to 20 visual lines after streaming finishes; press `Ctrl+O` to expand or collapse. Streaming output stays expanded, and the preview line counts for tool output are unchanged.
 
+Acceptance record, sample inputs and expected results: [docs/practice08-acceptance.md](docs/practice08-acceptance.md).
+
 ### Using local packages outside the monorepo
 
 Build every public package into one coherent local artifact set:

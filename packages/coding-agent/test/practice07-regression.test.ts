@@ -237,6 +237,10 @@ function codeBlockLines(count: number): string {
 	return `\`\`\`ts\n${body}\n\`\`\``;
 }
 
+function plainLines(count: number): string {
+	return Array.from({ length: count }, (_, index) => `l${index + 1}`).join("\n");
+}
+
 function renderedLineNumbers(rendered: string): number[] {
 	const numbers = new Set<number>();
 	for (const line of rendered.split("\n")) {
@@ -478,7 +482,7 @@ describe("practice 07 collapse regression", () => {
 
 	test("an assistant reply at the 20-line threshold renders fully without a fold hint", () => {
 		const component = new AssistantMessageComponent(
-			createAssistantMessage([{ type: "text", text: codeBlockLines(baseline.collapse.assistantThresholdLines) }]),
+			createAssistantMessage([{ type: "text", text: plainLines(baseline.collapse.assistantThresholdLines) }]),
 		);
 		const rendered = stripAnsi(component.render(80).join("\n"));
 
@@ -486,6 +490,18 @@ describe("practice 07 collapse regression", () => {
 			Array.from({ length: baseline.collapse.assistantThresholdLines }, (_, index) => index + 1),
 		);
 		expectNoFoldHint(rendered);
+	});
+
+	test("an assistant reply over the 20-line threshold folds to 20 lines with a hint", () => {
+		const component = new AssistantMessageComponent(
+			createAssistantMessage([{ type: "text", text: plainLines(baseline.collapse.assistantThresholdLines + 1) }]),
+		);
+		const rendered = stripAnsi(component.render(80).join("\n"));
+
+		expect(renderedLineNumbers(rendered)).toEqual(
+			Array.from({ length: baseline.collapse.assistantThresholdLines }, (_, index) => index + 1),
+		);
+		expect(rendered).toMatch(/1 more lines?/);
 	});
 
 	test("a streaming assistant reply is never folded", () => {

@@ -110,6 +110,55 @@ npm run check         # Lint, format, and type check
 ./pi-test.sh         # Run pi from sources (can be run from any directory)
 ```
 
+### Local quick start
+
+Run these commands from the repository root:
+
+```bash
+npm install --ignore-scripts
+npm run build
+node packages/coding-agent/dist/cli.js --version
+node packages/coding-agent/dist/cli.js
+```
+
+Expected results:
+
+- `npm install --ignore-scripts` finishes with exit code 0 and installs the workspace dependencies.
+- `npm run build` exits with code 0 and ends with `Built packages\coding-agent\dist\bundle (...)` (or the equivalent path separator on your platform).
+- `--version` prints the version of the local `@earendil-works/pi-coding-agent` package (for example `1.5.2`).
+- Starting without arguments opens the interactive TUI.
+
+`./pi-test.sh` (Windows: `pi-test.bat`) runs the source entry `packages/coding-agent/src/cli.ts` without a build step; use it when changing source code.
+
+### Offline and weak-network builds
+
+`npm run build` first runs `generate-models` in `packages/ai`, which downloads the model catalog from `https://models.dev/experimental/v2.0/api.json` and `https://models.dev/models.json?type=decision`. On a slow or restricted network the build stops at `Fetching models.dev catalog...` with errors such as:
+
+| Error | Meaning | Action |
+| --- | --- | --- |
+| `UND_ERR_BODY_TIMEOUT` | connection opened but the response body stalled | retry, change network, or reuse existing model data |
+| `UND_ERR_CONNECT_TIMEOUT` | TCP connection timed out | check network/proxy, then retry |
+| `ECONNRESET` | connection reset during TLS read | retry or change network |
+
+If the catalog cannot be downloaded:
+
+1. Retry on another network (for example a mobile hotspot or a proxy).
+2. If `packages/ai/src/providers/data` already exists from an earlier successful build, run `npm run build:offline` to rebuild without network access.
+3. For a fresh clone without access to `models.dev`, copy the same-version model data into `packages/ai/src/providers/data`. For `@earendil-works/pi-ai` 1.5.2 the generated `dist/providers/data` directory (including `.manifest.json`) ships in the npm package of that version. Then run `npm run build:offline`.
+
+The offline build still compiles every package; it only skips fetching the catalog data.
+
+### Environment baseline for this practice
+
+- Node.js: v22.23.4, npm 10.9.9 (the root `engines.node` field requires `>=22.19.0`).
+- Baseline commit: `c3cc91632d0a1950fb122605b190233f2aa0006e`.
+- Build outputs: `packages/coding-agent/dist/cli.js` (unbundled) and `packages/coding-agent/dist/bundle/cli.js` (bundled).
+
+### Team fork additions
+
+- `/tree` search matches the full text of messages (up to 20,000 characters per entry) instead of only the first 200 characters. The list still shows the first 200 characters and appends a short context snippet around a match beyond that range.
+- Long assistant replies collapse to 20 visual lines after streaming finishes; press `Ctrl+O` to expand or collapse. Streaming output stays expanded, and the preview line counts for tool output are unchanged.
+
 ### Using local packages outside the monorepo
 
 Build every public package into one coherent local artifact set:

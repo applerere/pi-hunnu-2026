@@ -66,6 +66,26 @@ describe("AssistantMessageComponent", () => {
 		initTheme("dark");
 	});
 
+	test("collapses a long body after streaming ends and expands again on setExpanded", () => {
+		initTheme("dark");
+		const longText = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
+		const message = createAssistantMessage([{ type: "text", text: longText }]);
+		const component = new AssistantMessageComponent();
+
+		// While streaming the body stays fully expanded so live output does not jump.
+		component.updateContent(message, true);
+		const streamingLines = component.render(80);
+
+		// Once the stream ends the body folds to the 20-line preview plus the hint line.
+		component.updateContent(message, false);
+		const collapsedLines = component.render(80);
+		expect(collapsedLines.length).toBeLessThan(streamingLines.length);
+		expect(stripAnsi(collapsedLines.at(-1) ?? "")).toMatch(/ctrl\+o to expand/);
+
+		component.setExpanded(true);
+		expect(component.render(80).length).toBeGreaterThan(collapsedLines.length);
+	});
+
 	test("adds OSC 133 zone markers to assistant messages without tool calls", () => {
 		initTheme("dark");
 

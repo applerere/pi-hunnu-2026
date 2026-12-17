@@ -1,5 +1,6 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import {
+	CollapsibleMarkdown,
 	type Component,
 	Container,
 	Markdown,
@@ -22,7 +23,7 @@ const OSC133_ZONE_FINAL = "\x1b]133;C\x07";
  */
 interface MarkdownSlot {
 	kind: "text" | "thinking";
-	markdown: Markdown;
+	markdown: Markdown | CollapsibleMarkdown;
 }
 
 /**
@@ -38,6 +39,7 @@ export class AssistantMessageComponent extends Container {
 	private lastMessage?: AssistantMessage;
 	private hasToolCalls = false;
 	private isStreaming = false;
+	private expanded = false;
 	private messageId?: string;
 	private timestamp?: string;
 	private thinkingVisibilityOverrides = new Map<number, boolean>();
@@ -103,6 +105,25 @@ export class AssistantMessageComponent extends Container {
 		}
 	}
 
+	/**
+	 * Expand or collapse the assistant body. Called by Ctrl+O via the global `isExpandable` duck-typing check.
+	 * Only text slots fold/unfold; thinking blocks and tool executions keep their own state.
+	 * During streaming the body is always expanded so the live output doesn't jump.
+	 */
+	setExpanded(expanded: boolean): void {
+		if (expanded === this.expanded) return;
+		this.expanded = expanded;
+		// During streaming, force the body fully expanded so live output doesn't jump mid-stream.
+		const streamLocked = this.isStreaming;
+		const effective = streamLocked || expanded;
+		for (const slot of this.markdownSlots) {
+			if (slot.kind === "text" && typeof slot.markdown === "object" && "setExpanded" in slot.markdown) {
+				(slot.markdown as CollapsibleMarkdown).setExpanded(effective);
+			}
+		}
+		this.invalidate();
+	}
+
 	override render(width: number): string[] {
 		const lines = super.render(width);
 		if (this.hasToolCalls || lines.length === 0) {
@@ -118,14 +139,27 @@ export class AssistantMessageComponent extends Container {
 		this.lastMessage = message;
 		this.isStreaming = isStreaming;
 
+		// During streaming the body must stay expanded so live output doesn't jump mid-stream.
+		const streamLocked = isStreaming;
+		const bodyExpanded = streamLocked || this.expanded;
+
 		// Clear content container
 		this.contentContainer.clear();
 		const previousSlots = this.markdownSlots;
 		this.markdownSlots = [];
-		const markdownBlock = (kind: MarkdownSlot["kind"], text: string, create: () => Markdown): Markdown => {
+		const markdownBlock = (
+			kind: MarkdownSlot["kind"],
+			text: string,
+			create: () => Markdown | CollapsibleMarkdown,
+		): Markdown | CollapsibleMarkdown => {
 			const slot = previousSlots[this.markdownSlots.length];
 			const markdown = slot?.kind === kind ? slot.markdown : create();
 			markdown.setText(text);
+			// Reused slots keep the expanded state they were built with, so re-apply it on every update.
+			// Without this a body created while streaming (always expanded) never collapses once the stream ends.
+			if (markdown instanceof CollapsibleMarkdown) {
+				markdown.setExpanded(bodyExpanded);
+			}
 			this.markdownSlots.push({ kind, markdown });
 			return markdown;
 		};
@@ -155,7 +189,9 @@ export class AssistantMessageComponent extends Container {
 						"text",
 						text,
 						() =>
-							new Markdown(text, this.outputPad, 0, this.markdownTheme, undefined, {
+							new CollapsibleMarkdown(text, this.outputPad, 0, this.markdownTheme, undefined, {
+								collapsedLines: 20,
+								expanded: bodyExpanded,
 								transform: createMarkdownTransform(
 									"assistant",
 									() => this.isStreaming,
